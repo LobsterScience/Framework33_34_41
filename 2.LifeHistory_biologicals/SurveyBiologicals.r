@@ -12,8 +12,34 @@ p$yrs = 2026
 
 #survey data
 
+##################get the biologicals
+lobster.db('survey')
+il = subset(surveyMeasurements,SPECCD_ID==2550 ,select=c(TRIP_ID,SET_NO,FISHSET_ID,SET_DATE,SET_LAT,SET_LONG,SHELL, FISH_LENGTH,SEX,CALC_WT_G,CLUTCH, VNOTCH, DAMAGE, SHELL_DISEASE, LFA))
+
+x = groundfish.db('special.lobster.sampling')
+xx = groundfish.db('gs_trawl_conversions')
+set = xx$gsinf
+cas = xx$gscat
+de = xx$gsdet
+de = subset(de,spec==2550)
+dex = merge(de,x,by=c('mission','setno','spec','specimen_id'),all.x=T)
+dex <- dex %>%
+  mutate(
+    flen = coalesce(flen.x, flen.y),
+    fwt  = coalesce(fwt.x,  fwt.y),
+    fsex = coalesce(fsex.x, fsex.y),
+    clen = coalesce(clen.x, clen.y)
+  ) %>%
+  select(-ends_with(".x"), -ends_with(".y"))
+
+dex$fmat = dex$agmat = dex$nann = dex$edge = dex$chkmrk = dex$age = dex$ager = dex$remarks = dex$dist = dex$WingSpread_div = NULL
+RVSurvey = merge(subset(set,select=c(mission, setno, slat, slong, sdate)),dex)
+
+saveRDS(list(RVSurvey,il),file='RVandILTSLobsterBiologicals.rds')
+
 
 #adding in shell hardness
+
 lobster.db('survey')
 il = subset(surveyMeasurements,SPECCD_ID==2550 & !is.na(SHELL) ,select=c(TRIP_ID,SET_NO,FISHSET_ID,SET_DATE,SET_LAT,SET_LONG,SHELL, FISH_LENGTH,SEX,CALC_WT_G))
 il$CALC_WT_G = lobLW(CL=il$FISH_LENGTH,sex = il$SEX)
@@ -159,3 +185,5 @@ ggplot(p, aes(x, predicted)) +
     y = "Predicted Lobster Density",
     title = "Mixed Model Estimated Effect of Shell Softness"
   )
+
+
