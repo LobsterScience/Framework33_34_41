@@ -1,6 +1,5 @@
 require(mgcv)
 require(bio.lobster)
-require(spdep)
 require(sf)
 require(devtools)
 require(dplyr)
@@ -155,14 +154,15 @@ l4 = dplyr::bind_rows(lan,l4)
 l4g = merge(l4,gall)
 
 saveRDS(l4g,'Landings_byGrid_year_allLFAs.rds')
+l4g = readRDS('Landings_byGrid_year_allLFAs.rds')
 
 v = ggLobsterMap('34',addGrids = T)
 gr = readRDS(file.path(git.repo,'bio.lobster.data','mapping_data','GridPolys_DepthPruned_37Split.rds'))
 gr = subset(gr,LFA==34)
 grc = st_centroid(gr)
 lg = st_as_sf(merge(lan,gr))
-
-v+geom_sf(data=subset(lg,SYEAR %in% 1999:2025),aes(fill=Landings))+    scale_fill_distiller(trans='sqrt',palette='Spectral') +
+l4g = st_as_sf(subset(l4g,LFA==34))
+v+geom_sf(data=subset(l4g,SYEAR %in% 1999:2025),aes(fill=Landings))+    scale_fill_distiller(trans='sqrt',palette='Spectral') +
   facet_wrap(~SYEAR)+theme_test_adam()+  theme_test_adam() +
   theme(
     strip.background = element_rect(fill = "white", colour = "grey50" ),
@@ -376,19 +376,37 @@ library(ggrepel)
 yrs <- sort(unique(cog_year$SYEAR))
 
 lab_yrs <- yrs[
-  ((yrs - min(yrs)) %% 5 == 0) |
+  ((yrs - min(yrs)) %% 10 == 0) |
     yrs == max(yrs)
 ]
 
+gb = lm(cog_lat~cog_lon,data=cog_year)
+co <- coef(gb)
+
+x0 <- min(cog_year$cog_lon)
+x1 <- max(cog_year$cog_lon)
+
+y0 <- predict(gb, newdata = data.frame(cog_lon = x0))
+y1 <- predict(gb, newdata = data.frame(cog_lon = x1))
+
 labs <- subset(cog_year, SYEAR %in% lab_yrs)
-ggplot(cog_year, aes(cog_lon, cog_lat)) +
+vv = as_tibble(subset(cog_year,select=c(SYEAR,cog_lon,cog_lat)))
+vv$geometry <- NULL
+write.csv(vv,file='C:/Users/cooka/OneDrive - DFO-MPO/Projects/CSRF_DSAFLobster/LFA34GridCOG.csv')
+ww = ggplot(cog_year, aes(cog_lon, cog_lat)) +
   geom_path() +
-  geom_point() +
+  geom_point(aes(colour=SYEAR),size=2.5) +
   geom_text_repel(
     data = labs,
     aes(label = SYEAR)
   )+
-  labs(x='Longitude',y = 'Latitude')+
+  scale_colour_viridis_c(name = "Year")+
+  geom_segment( aes(x = x1,  y = y1,xend = x0,yend = y0 ),
+    arrow = arrow(length = unit(0.75, "cm")),
+    colour = "blue",
+    linewidth = 1
+  )+
+  labs(x='Longitude',y = 'Latitude',title='LFA 34 Logbooks')+
   theme_test()
 ggsave(file.path(figpath,'CenterofGravity_34.png'))
 

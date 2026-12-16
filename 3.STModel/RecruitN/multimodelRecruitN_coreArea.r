@@ -35,7 +35,7 @@ aT$X1000 <- st_coordinates(aT)[,1]
 aT$Y1000 <- st_coordinates(aT)[,2]
 aT <- st_crop( aT, xmin = 124, xmax = 665, ymin = 4540, ymax = 5094)
 	
-survey = as_tibble(subset(aT,z>5 & !is.na(Recruit) & z<500))
+survey = as_tibble(subset(aT,z>5 & !is.na(Recruit) & z<500 & LYEAR>1998))
 survey$of = log(as.numeric(survey$OFFSET))
 
 spde <- make_mesh(survey, xy_cols = c("X1000", "Y1000"),
@@ -47,7 +47,7 @@ spde$mesh$n
 # Add on the barrier mesh component:
 bspde <- add_barrier_mesh(
   spde, cC, range_fraction = .1,
-  proj_scaling = 1, plot = F
+  proj_scaling = 1, plot = T
 )
 
 
@@ -79,9 +79,9 @@ writeLines(notes, "notes.txt")
 if('m1' %in% models){
   mod.label <- "m1" 
   m <- sdmTMB(
-    data = or1,
+    data = survey,
     formula = Recruit ~ 0+SOURCE, 
-    offset = or1$of,
+    offset = survey$of,
     mesh = bspde,
     spatial = "on",
     family =  nbinom2(),

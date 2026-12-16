@@ -16,7 +16,7 @@ la()
 
 fd = file.path(project.datadirectory('Framework_LFA33_34_41'))
 setwd(fd)
-
+figdir = 'C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/CPUE/'
 m = readRDS(file='ExtendedTS_LFA34_logs.rds')
 ca = m
  dir.create('L34CPUE')
@@ -137,6 +137,27 @@ plot(bcT_grid, mm,
 
 lines(bcT_grid, mml,
      type = "l",col='red')
+
+
+ plot_df <- data.frame(
+  bcT = bcT_grid,
+  fit = mm,
+  fit_alt = mml
+)
+
+ggplot(plot_df, aes(x = bcT)) +
+  geom_line(aes(y = fit), linewidth = 1) +
+  geom_line(aes(y = fit_alt), colour = "red", linewidth = 1) +
+  labs(
+    x = "Bottom temperature",
+    y = "Marginal predicted CPUE"
+  ) +
+  theme_test(base_size = 14)
+ggsave(file.path(figdir,'MarginalTempLFA34.png'))
+
+
+
+
 
 
 #################trip weighted marginal means
@@ -264,13 +285,14 @@ l34p = get_index_effort(l34,name='Base',ind = wts3)
 l34bp = get_index_effort(l34b,name='BSD',ind = wts3)
 l34cp = get_index_effort(l34c,name='BSDxY',ind = wts3)
 l34dp = get_index_effort(l34d,name='BSDxYrG',ind = wts3)
-l34dpl = get_index_effort(l34dlt,name='BSDxYrGt',ind = wt3)
+l34dpl = get_index_effort(l34dlt,name='BSDxYrGLt',ind = wt3)
+l34dpt = get_index_effort(l34dt,name='BSDxYrGt',ind = wt3)
 
-l34dp_core_grids = get_index_effort(l34dlt,name='BSDxYrG_co',ind = wts4)
+l34dp_core_grids = get_index_effort(l34dlt,name='BSDxYrGLt_co',ind = wts4)
 
-l34dp_non_core_grids = get_index_effort(l34dlt,name='BSDxYrG_nc',ind = wts5)
+l34dp_non_core_grids = get_index_effort(l34dlt,name='BSDxYrGLt_nc',ind = wts5)
 
-com = bind_rows(list(l34p,l34bp,l34cp,l34dp,l34dpl,l34dp_core_grids,l34dp_non_core_grids))
+com = bind_rows(list(l34p,l34bp,l34cp,l34dp,l34dpl,l34dpt,l34dp_core_grids,l34dp_non_core_grids))
 ####CPUE 
 
 aa = split(ca,f=list(ca$LFA,ca$SYEAR))
@@ -426,9 +448,22 @@ com = bind_rows(com,cap)
 write.csv(com,'LFA34MultipleModelsCPUE.csv')
 #marginal mean, internally consistent
 
+com=read.csv('LFA34MultipleModelsCPUE.csv')
 
 
-ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrG','BSDxYrGt')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
+ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrG','BSDxYrGLt')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
+  geom_line(linewidth=0.8) +
+  geom_errorbar(aes(ymin = lwr, ymax = upr), width=0.2)+
+  #scale_color_discrete(begin = 0, end = 1, option = 'viridis')+
+  xlab('Fishing Season')+
+  ylab('Weighted Marginal Mean CPUE')+
+  theme_test(base_size = 14)
+ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/LFA34_sameModels_LinearTemp.png')
+
+
+
+
+ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %ni% c('BS','BSDxYrGLt_co','BSDxYrGLt_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
   geom_line(linewidth=0.8) +
   geom_errorbar(aes(ymin = lwr, ymax = upr), width=0.2)+
   #scale_color_discrete(begin = 0, end = 1, option = 'viridis')+
@@ -437,17 +472,7 @@ ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrG','BSDxYrGt')),
   theme_test(base_size = 14)
 
 
-
-ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %ni% c('BS','BSDxYrG_co','BSDxYrG_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
-  geom_line(linewidth=0.8) +
-  geom_errorbar(aes(ymin = lwr, ymax = upr), width=0.2)+
-  #scale_color_discrete(begin = 0, end = 1, option = 'viridis')+
-  xlab('Fishing Season')+
-  ylab('Weighted Marginal Mean CPUE')+
-  theme_test(base_size = 14)
-
-
-ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %ni% c('BS','BSDxYrG_co','BSDxYrG_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
+ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %ni% c('BS','BSDxYrGLt_co','BSDxYrGLt_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
   geom_line(linewidth=0.8) +
   geom_errorbar(aes(ymin = lwr, ymax = upr), width=0.2)+
   #scale_color_discrete(begin = 0, end = 1, option = 'viridis')+
@@ -457,15 +482,15 @@ ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %ni% c('BS','BSDxYrG_co','BSDx
 ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/LFA34_marginalCPUE_commonseasonwts_main.png')
 
 
-ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrG','BSDxYrG_co','BSDxYrG_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
+ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrGLt','BSDxYrGLt_co','BSDxYrGLt_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
   geom_line(linewidth=0.8) +
   geom_errorbar(aes(ymin = lwr, ymax = upr), width=0.2)+
   #scale_color_discrete(begin = 0, end = 1, option = 'viridis')+
   xlab('Fishing Season')+
   ylab('Weighted Marginal Mean CPUE')+
   theme_test(base_size = 14)
-ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/LFA34_marginalCPUE_commonseasonwts_regrid.png')
+ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/CPUE/LFA34_marginalCPUE_commonseasonwts_regrid.png')
 
 ggLobsterMap('34',addGrids = T,colourGrid = list(c(92,103,139,140,157,156)),return.object = T,addLFALabels = T,LFA_label_size = 6)
-ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/LFA34_core_grids.png')
+ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/CPUE/LFA34_core_grids.png')
 

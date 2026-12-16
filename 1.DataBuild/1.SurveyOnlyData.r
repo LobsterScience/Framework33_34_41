@@ -25,9 +25,10 @@ crp = c(xmin = -71, ymin = 40.75, xmax = -57, ymax = 47.5)
 
 
 #survey data
-#g  =compileAbundPresAbs_vessel_corr(redo=F,size=F)
-g = readRDS(file=file.path(bio.lobster::project.datadirectory('bio.lobster.glorys'),'lobsterData_withGlorys_nov24.rds'))
-g = subset(g, SOURCE %in% c("ILTS","DFO_RV", "NEFSC_RV","Snow crab survey","Scallop Survey","MNR"))
+#g  =compileAbundPresAbs_vessel_corr(redo=T,size=F)
+g = readRDS(file=file.path(bio.lobster::project.datadirectory('bio.lobster.glorys'),'lobsterData_withGlorys_dec16.rds'))
+
+g = subset(g, SOURCE %in% c("ILTS","DFO_RV", "NEFSC_RV","Scallop Survey","MNR"))
 gs = st_as_sf(g,coords=c('LONGITUDE','LATITUDE'),crs=4326)
 gs <- suppressWarnings(suppressMessages(
   st_crop(gs,
@@ -116,7 +117,7 @@ hist(gs$DYEAR)
   
   ggplot()+geom_sf(data=gs,aes(colour=SOURCE),size=.1)+geom_sf(data=ns_coast)
 gs = subset(gs,X<0)
-  saveRDS(list(gs,rL,ns_coast),'SurveyOnlyData.rds')
+saveRDS(list(gs,rL,ns_coast),'SurveyOnlyData.rds')
 
   
   #add temperture

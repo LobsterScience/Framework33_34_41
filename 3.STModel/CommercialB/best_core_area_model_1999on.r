@@ -20,20 +20,20 @@ fd=file.path(project.datadirectory('Framework_LFA33_34_41'),'outputs','SURVEYS')
 setwd(fd)
 crs_utm20 <- 32620
 sf_use_s2(FALSE) #needed for cropping
-
-a = readRDS('Survey_data_package.rds')
+figpath = 'C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/SurveyIndices/CommercialB'
+a = readRDS('SurveyOnlyData.rds')
 aT = a[[1]]
 bB = a[[2]]
 cC = a[[3]]
 aT$LYEAR = aT$LYEAR+1 #to match syear
-aT = subset(aT,SOURCE %ni% c('MNR' , 'Scallop Survey') & LYEAR>1998 & LYEAR<2026) 
+aT = subset(aT,SOURCE %ni% c('MNR' , 'Scallop Survey')) 
 
 sf_use_s2(FALSE) #needed for cropping
 aT$X1000 <- st_coordinates(aT)[,1]
 aT$Y1000 <- st_coordinates(aT)[,2]
 aT <- st_crop( aT, xmin = 124, xmax = 665, ymin = 4540, ymax = 5094)
-
-survey = as_tibble(subset(aT,z>3 & !is.na(Legal_wt) & z<500))
+aT1 = subset(aT,z>3 & !is.na(Legal_wt) & z<500 & LYEAR %in% 1999:2025)
+survey = as_tibble(aT1)
 survey$of = log(as.numeric(survey$OFFSET))
 
 spde <- make_mesh(survey, xy_cols = c("X1000", "Y1000"),
@@ -49,16 +49,37 @@ bspde <- add_barrier_mesh(
 )
 
 
+ggplot()+
+  geom_sf(data=cC)+
+  geom_sf(data=bB,fill=NA,linewidth=1.5)+
+  geom_sf(data = subset(aT1, Legal_wt == 0),
+          aes(colour = SOURCE),
+          shape = 1,
+          size = 1.5) +
+  geom_sf(data = subset(aT1, Legal_wt > 0),
+          aes(colour = SOURCE), shape = 16, size = 1.5)+
+  coord_sf( xlim = c(110, 665),  ylim = c(4540, 5094),  expand = FALSE)+
+  theme_test_adam()
 
-survey$lz = log(survey$z)
+ggsave(file.path(figpath,'CommercialB_data.png'))
 
-path=file.path('Model_outputs/models_Nov26')
+       survey$lz = log(survey$z)
+
+path=file.path('Model_outputs/models_Dec2')
 dir.create(path,recursive = T)
+
+notes <- c(
+  "no mnr", 'no scallop', 'tweedie',
+  '1999-2025','final model'
+)
+
+writeLines(notes, file.path(path,"notes.txt"))
+
 mod.label <- "m8"
 
 m <- sdmTMB(
   data = survey,
-  formula = Legal_wt ~ 0+SOURCE+s(Glor)+s(lz)+s(DYEAR,bs='cc'), 
+  formula = Legal_wt ~ 0+SOURCE+s(Glor)+s(lz,k=3)+s(DYEAR,bs='cc'), 
   offset = survey$of,
   mesh = bspde,
   spatial = "on",
@@ -66,21 +87,13 @@ m <- sdmTMB(
   time = "LYEAR",
   spatiotemporal = "ar1"
 )
-saveRDS(m,file=file.path(path,paste0('legallobster_1999on',mod.label,'.rds')))
-mdg <- sdmTMB(
-  data = survey,
-  formula = Legal_wt ~ 0+SOURCE+s(Glor)+s(lz)+s(DYEAR,bs='cc'), 
-  offset = survey$of,
-  mesh = bspde,
-  spatial = "on",
-  family =  delta_gamma(),
-  time = "LYEAR",
-  spatiotemporal = "ar1"
-)
 
+bio.utilities::cX(broom.mixed::tidy(m))
+
+saveRDS(m,file=file.path(path,paste0('legallobster_1999on',mod.label,'.rds')))
 m = readRDS(file=file.path(path,paste0('legallobster_1999on',mod.label,'.rds')))
 
-survey$resM <- residuals(mdg, type = "mle-mvn")
+survey$resM <- residuals(m, type = "mle-mvn")
 
 #residuals plots 
 qq <- qqnorm(survey$resM, plot.it = FALSE)
@@ -140,7 +153,7 @@ resfit = ggplot(survey, aes(fit, resM)) +
 
 
 (qq | resDis) / resfit
-
+ggsave(file.path(figpath,'qqplot_histresids_residvfit.png'))
 
 p1 <- ggplot(survey, aes(LYEAR, resM)) +
   geom_point(alpha = 0.2) +
@@ -171,6 +184,8 @@ p4 <- ggplot(survey, aes(DYEAR, resM)) +
   labs(x = "Decimal year", y = "Residual")
 
 (p1 | p2) / (p3 | p4)
+ggsave(file.path(figpath,'residualsVpredictors.png'))
+
 #residual mean and Sd by fiited bin
 
 brks <- quantile(survey$fit, probs = seq(0, 1, 0.05), na.rm = TRUE)
@@ -211,22 +226,25 @@ p6 <- ggplot(diag, aes(bin, sd_res, group = 1)) +
   labs(y = "Residual SD", x = "Fitted Value Breaks")
 
 p5 / p6
+ggsave(file.path(figpath,'residualsVgittedBins.png'))
 
 
 #spatial 
-spatialRes = ggplot(survey,
+ggplot(survey,
        aes(X1000, Y1000, colour = resM)) +
   geom_point() +
   scale_colour_gradient2(name='Residuals')+  theme_test_adam() 
+ggsave(file.path(figpath,'spatial_residuals.png'))
 
 
 
-obsvfit = ggplot(survey,
+ggplot(survey,
        aes(Legal_wt,fit)) +
   geom_point(alpha = 0.2) +
   geom_abline(intercept = 0, slope = 1, colour = "red")+
   theme_test(base_size = 14)+
   labs(x='Observed Values',y='Fitted Values')
+ggsave(file.path(figpath,'obsvfit.png'))
 
 
 vg <- variogram(
@@ -245,6 +263,7 @@ ggplot(vg, aes(dist, gamma)) +
     x = "Distance",
     y = "Semivariance"
   )
+ggsave(file.path(figpath,'residual_variogram.png'))
 
 library(gstat)
 library(dplyr)
@@ -281,9 +300,67 @@ ggplot(vg, aes(dist, gamma)) +
     x = "Distance",
     y = "Semivariance"
   )
+ggsave(file.path(figpath,'annual_residual_variogram.png'))
 
 v = survey |>
   count(LYEAR)
+
+
+#marginal 
+g <- seq(min(survey$Glor, na.rm = TRUE),max(survey$Glor, na.rm = TRUE),length.out = 20)
+mm <- lapply(g, function(x){
+  nd <- survey
+  nd$Glor <- x
+    p <- predict(m, newdata = nd, re_form = NA,offset = rep(log(1e6),times=nrow(nd)))
+  data.frame(Glor = x,  fit = mean(exp(p$est)))
+    })
+
+mm <- do.call(rbind, mm)
+
+ggplot(mm, aes(Glor, fit)) +
+  geom_line(linewidth = 1.2) +
+  xlab("Bottom temperature") +
+  ylab("Marginal predicted legal lobster density") +
+  theme_test(base_size =14)
+ggsave(file.path(figpath,'marginalTemp.png'))
+
+
+g <- seq(min(survey$lz, na.rm = TRUE),max(survey$lz, na.rm = TRUE),length.out = 40)
+mm <- lapply(g, function(x){
+  nd <- survey
+  nd$lz <- x
+  p <- predict(m, newdata = nd,offset = rep(log(1e6),times=nrow(nd)))
+  data.frame(z = exp(x),  fit = mean(exp(p$est)))
+})
+
+mm <- do.call(rbind, mm)
+
+ggplot(mm, aes((z), fit)) +
+  geom_line(linewidth = 1.2) +
+  xlab("Depth") +
+  ylab("Marginal predicted legal lobster density") +
+  theme_test(base_size =14)
+ggsave(file.path(figpath,'marginaldepth.png'))
+
+
+g <- seq(min(survey$DYEAR, na.rm = TRUE),max(survey$DYEAR, na.rm = TRUE),length.out = 20)
+mm <- lapply(g, function(x){
+  nd <- survey
+  nd$DYEAR <- x
+  p <- predict(m, newdata = nd, re_form = NA,offset = rep(log(1e6),times=nrow(nd)))
+  data.frame(DYEAR = (x),  fit = mean(exp(p$est)))
+})
+
+
+mm <- do.call(rbind, mm)
+
+ggplot(mm, aes((DYEAR), fit)) +
+  geom_line(linewidth = 1.2) +
+  xlab("DYEAR") +
+  ylab("Marginal predicted Commercial lobster Density") +
+  theme_test(base_size =14)
+ggsave(file.path(figpath,'marginalDYEAR.png'))
+
 
 
 ff = readRDS(file.path( project.datadirectory("bio.lobster"), "data","maps","bathy_LFAPolysSF.rds")) #~1km2
@@ -385,10 +462,59 @@ ff$SOURCE='ILTS'
 f = as_tibble(ff)
 f$lz = log(f$z)
 
+#Index
 #f34 = subset(f,LFA==34 &z>=5 & DYEAR %in% c(0,.2,.4,.6,.8,1))
 f34 = subset(f,LFA==34 &z>=5 & DYEAR ==.8)
 g34 = predict(m,newdata=f34,return_tmb_object = T,offset = rep(log(1e6),times=nrow(f34))) #bathy is ~1km2 grid, offset is in log m2
-g34I = get_index(g34,bias_correct = F)
+g34I = get_index(g34,bias_correct = T)
+
+write.csv(g34I,file.path(figpath,'LFA34CommercialBiomassIndex.csv'))
+
+ggplot(subset(g34I),aes(x=LYEAR,y=est/1000,ymin=lwr/1000,ymax=upr/1000))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Biomass Index')
+max(g34I$est)/g34I$est
+ggsave(file.path(figpath,'LFA34_CommercialB.png'))
+
+v = lobster.db('seasonal.landings')
+v=subset(v,select=c(SYEAR,LFA34))
+v$SYEAR = as.numeric(substr(v$SYEAR,6,9))
+gv = merge(g34I,v,by.x='LYEAR',by.y='SYEAR')
+
+gv$StartB = gv$LFA34 +gv$est/1000
+gv$Start_lwr = gv$LFA34 +gv$lwr/1000
+gv$Start_upr = gv$LFA34 +gv$upr/1000
+
+
+ggplot(subset(gv,LYEAR<2026),aes(x=LYEAR,y=LFA34/StartB,ymin=LFA34/Start_lwr,ymax=LFA34/Start_upr))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Relative Fishing Mortality')
+ggsave(file.path(figpath,'LFA34_RelativeF.png'))
+
+ggplot(subset(gv,LYEAR<2026),aes(x=LYEAR,y=StartB,ymin=Start_lwr,ymax=Start_upr))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Biomass Index + Landings')
+ggsave(file.path(figpath,'LFA34_BeginningSeasonCommercialBiomassLand+Survey.png'))
+
+###surfaces
+
+
+
+#center of gravity
+        g34c = get_cog(g34,bias_correct = F,format = 'wide')
+        write.csv(g34c,file='C:/Users/cooka/OneDrive - DFO-MPO/Projects/CSRF_DSAFLobster/LFA34sdmTMBCOG.csv')
+        
+        yrs = sort(unique(g34c$LYEAR))
+        lab_yrs <- yrs[
+          ((yrs - min(yrs)) %% 5 == 0) |
+            yrs == max(yrs)
+        ]
+        require(ggrepel)
+        labs <- subset(g34c, LYEAR %in% lab_yrs)
+        w = ggplot(g34c, aes(est_x, est_y)) +
+          geom_path() +
+          geom_point() +
+          geom_text_repel(
+            data = labs,
+            aes(label = LYEAR)
+          )+
+          labs(x='Longitude',y = 'Latitude',title='LFA34_Fish_ind')+
+          theme_test()
+
 
 
 ######trends by grid
@@ -423,25 +549,8 @@ ggplot(subset(va) ,aes(LYEAR,pred/1000))+geom_point()+facet_wrap(~GridGroup)
 
 
 
-##LYEAR to match with SYEAR from 
-ggplot(subset(g34I),aes(x=LYEAR,y=est/1000,ymin=lwr/1000,ymax=upr/1000))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Biomass (x000)')
-
-v = lobster.db('seasonal.landings')
-v=subset(v,select=c(SYEAR,LFA34))
-v$SYEAR = as.numeric(substr(v$SYEAR,6,9))
-gv = merge(g34I,v)
-
-ggplot(subset(gv,SYEAR<2026),aes(x=SYEAR,y=LFA34/(est/1000),ymin=LFA34/(lwr/1000),ymax=LFA34/(upr/1000)))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Relative Fishing Mortality')
 
 
-cog34 = get_cog(g34,format = 'wide')
-wcog34 <- cog34 |>
-  pivot_wider(
-    id_cols = c(YEAR, type),
-    names_from = coord,
-    values_from = c(est, lwr, upr, se),
-    names_glue = "{coord}_{.value}"
-  )
 yrs = sort(unique(cog34$LYEAR))
 lab_yrs <- yrs[
   ((yrs - min(yrs)) %% 5 == 0) |
@@ -471,14 +580,42 @@ b = lm(Y~X,data=coy)
 
  ggplot(subset(ind34g501),aes(x=LYEAR,y=est,ymin=lwr,ymax=upr))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Abundance (x000) ')
 
-f41 = subset(f,LFA==41 & z>=5)
-g41 = predict(m,newdata=f41,return_tmb_object = T,offset = rep(log(1e6),times=nrow(f41)))
-ind41 = get_index_split(m,newdata=f41,offset = rep(log(1e6),times=nrow(f41)),bias_correct = T,nsplit =5)
-ggplot(subset(ind41g5),aes(x=LYEAR,y=est/1000,ymin=lwr/1000,ymax=upr/1000))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Abundance (x000)')
+ 
+ ####lfa41
+ 
+f41 = subset(f,LFA==41 & z>=5 & z<500 & DYEAR==.8)
+fs41 = st_as_sf(f41)
+fs41c = st_crop( fs41, xmin = 119, xmax = 665, ymin = 4540, ymax = 5094)
+
+
+
+g41 = predict(m,newdata=as_tibble(fs41c),return_tmb_object = T,offset = rep(log(1e6),times=nrow(fs41c)))
+ind41 = get_index(g41,bias_correct = T)
+ggplot(subset(ind41),aes(x=LYEAR,y=est/1000,ymin=lwr/1000,ymax=upr/1000))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Biomass (x000)')
+ggsave(file.path(figpath,'LFA41_JulySeasonCommercialBiomass.png'))
+write.csv(ind41,file.path(figpath,'LFA41CommercialBiomassIndex.csv'))
+
+
+
+f40 = subset(f,LFA==40)
+g40 = predict(m,newdata=as_tibble(f40),return_tmb_object = T,offset = rep(log(1e6),times=nrow(f40)))
+ind40 = get_index(g40,bias_correct = T)
+ggplot(subset(ind40),aes(x=LYEAR,y=est/1000,ymin=lwr/1000,ymax=upr/1000))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Biomass (x000)')
+ggsave(file.path(figpath,'LFA40_JulySeasonCommercialBiomass.png'))
+write.csv(ind40,file.path(figpath,'LFA40CommercialBiomassIndex.csv'))
+
+
+
 
 ###everywhere
-fall = subset(f,z>=5 & DYEAR == .8)
+fall = subset(f,z>=3 & DYEAR == .8)
 g = predict(m,newdata=fall,return_tmb_object = T,offset = rep(log(1e6),times=nrow(fall)))
+indAll = get_index(g,bias_correct = T)
+ggplot(subset(indAll),aes(x=LYEAR,y=est/1000,ymin=lwr/1000,ymax=upr/1000))+geom_point()+geom_line()+geom_ribbon(alpha=.25)+theme_test(base_size = 14)+labs(x='Year',y='Commercial Biomass (x000)')
+ggsave(file.path(figpath,'ALL_JulyCommercialBiomass.png'))
+write.csv(indAll,file.path(figpath,'AllCommercialBiomassIndex.csv'))
+
+
 h = g$data
 h$pred = m$family$linkinv(h$est)
 gsf = st_as_sf(h)
@@ -490,7 +627,7 @@ ns_coast =readRDS(file.path( project.datadirectory("bio.lobster"), "data","maps"
 st_crs(ns_coast) <- 4326 # 'WGS84'; necessary on some installs
 ns_coast <- suppressWarnings(suppressMessages(
   st_crop(ns_coast,
-          c(xmin = -68, ymin = 41, xmax = -64, ymax = 47.5))))
+          c(xmin = -68, ymin = 40.5, xmax = -64, ymax = 47.5))))
 
 ns_coast = st_transform(ns_coast,32620) 
 st_geometry(ns_coast) <- st_geometry(ns_coast)/1000
@@ -499,39 +636,91 @@ st_crs(ns_coast) <- 32620
 
 
 rL = readRDS(file.path( project.datadirectory("bio.lobster"), "data","maps","LFAPolysSF.rds"))
-rL = rL[rL$LFA %in% c(34),]
+rL = rL[rL$LFA %in% c(34,40,41),]
 st_crs(rL) <- 4326
 crs_utm20 <- 32620
 #rL = rL[-which(!(st_is_valid(rL))),]
 rL <- suppressWarnings(suppressMessages(
   st_crop(rL,
-          c(xmin = -67.5, ymin = 42, xmax = -62.1, ymax = 46))))
+          c(xmin = -67.5, ymin = 40.5, xmax = -62.1, ymax = 46))))
 rL <- st_transform(rL, crs_utm20)
 st_geometry(rL) <- st_geometry(rL)/1000
 st_crs(rL) <- 32620
 
 
-gsfr = subset(gsf,LFA %in% c(34))
+gsfr = subset(gsf,LFA %in% c(34, 40,41))
 
 #mm = c(0.,max(quantile(gsfr$pred,.999)))
 #gsfr$CommB = ifelse(gsfr$pred>mm[2],mm[2],gsfr$pred)
-gsfr$CommN = gsfr$pred
-gb = ggplot(subset(gsfr, LYEAR %in% c(2010:2016))) +
-  geom_sf(aes(fill=CommN,color=CommN),size=2.1) + 
-  scale_fill_viridis_c(trans='log') +
-  scale_color_viridis_c(trans='log') +
+gsfr$CommB = gsfr$pred
+lims <- range(gsfr$CommB[gsfr$CommB > 0], na.rm = TRUE)
+
+brks <- c(5, 100, 2500,  14000)
+
+ggplot(subset(gsfr, LYEAR %in% c(1999:2004))) +
+  geom_sf(aes(fill=CommB,color=CommB),size=2.1) + 
+  scale_fill_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  scale_color_viridis_c(trans='log',  limits = lims, breaks = brks) +
   facet_wrap(~LYEAR) +
   geom_sf(data=ns_coast,fill='black')+
   geom_sf(data=rL,colour='black',fill=NA)+
-  
   theme_test_adam()+
   coord_sf(xlim = c(st_bbox(ns_coast)$xmin,st_bbox(gsfr)$xmax),
            ylim = c(st_bbox(gsfr)$ymin,st_bbox(gsfr)$ymax),
            expand = FALSE)
+ggsave(file.path(figpath,'CommercialBiomass99-04.png'))
+
+ggplot(subset(gsfr, LYEAR %in% c(2005:2010))) +
+  geom_sf(aes(fill=CommB,color=CommB),size=2.1) + 
+  scale_fill_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  scale_color_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  facet_wrap(~LYEAR) +
+  geom_sf(data=ns_coast,fill='black')+
+  geom_sf(data=rL,colour='black',fill=NA)+
+  theme_test_adam()+
+  coord_sf(xlim = c(st_bbox(ns_coast)$xmin,st_bbox(gsfr)$xmax),
+           ylim = c(st_bbox(gsfr)$ymin,st_bbox(gsfr)$ymax),
+           expand = FALSE)
+ggsave(file.path(figpath,'CommercialBiomass05-10.png'))
 
 
-j1 = gb + transition_time(as.integer(year))+labs(title="Year: {frame_time}")
-animate(j1,duration=25,height=7,width=7,units="in",res=250)
-anim_save(filename = 'ModelM7anim.gif')
+ggplot(subset(gsfr, LYEAR %in% c(2011:2016))) +
+  geom_sf(aes(fill=CommB,color=CommB),size=2.1) + 
+  scale_fill_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  scale_color_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  facet_wrap(~LYEAR) +
+  geom_sf(data=ns_coast,fill='black')+
+  geom_sf(data=rL,colour='black',fill=NA)+
+  theme_test_adam()+
+  coord_sf(xlim = c(st_bbox(ns_coast)$xmin,st_bbox(gsfr)$xmax),
+           ylim = c(st_bbox(gsfr)$ymin,st_bbox(gsfr)$ymax),
+           expand = FALSE)
+ggsave(file.path(figpath,'CommercialBiomass11-16.png'))
+
+ggplot(subset(gsfr, LYEAR %in% c(2017:2022))) +
+  geom_sf(aes(fill=CommB,color=CommB),size=2.1) + 
+  scale_fill_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  scale_color_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  facet_wrap(~LYEAR) +
+  geom_sf(data=ns_coast,fill='black')+
+  geom_sf(data=rL,colour='black',fill=NA)+
+  theme_test_adam()+
+  coord_sf(xlim = c(st_bbox(ns_coast)$xmin,st_bbox(gsfr)$xmax),
+           ylim = c(st_bbox(gsfr)$ymin,st_bbox(gsfr)$ymax),
+           expand = FALSE)
+ggsave(file.path(figpath,'CommercialBiomass17-22.png'))
+
+ggplot(subset(gsfr, LYEAR %in% c(2023:2025))) +
+  geom_sf(aes(fill=CommB,color=CommB),size=2.1) + 
+  scale_fill_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  scale_color_viridis_c(trans='log',  limits = lims, breaks = brks) +
+  facet_wrap(~LYEAR) +
+  geom_sf(data=ns_coast,fill='black')+
+  geom_sf(data=rL,colour='black',fill=NA)+
+  theme_test_adam()+
+  coord_sf(xlim = c(st_bbox(ns_coast)$xmin,st_bbox(gsfr)$xmax),
+           ylim = c(st_bbox(gsfr)$ymin,st_bbox(gsfr)$ymax),
+           expand = FALSE)
+ggsave(file.path(figpath,'CommercialBiomass23-25.png'))
 
 

@@ -16,6 +16,7 @@ la()
 
 fd = file.path(project.datadirectory('Framework_LFA33_34_41'))
 setwd(fd)
+figdir = 'C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/CPUE/'
 
 m = readRDS(file='ExtendedTS_LFA33_logs.rds')
 ca = m
@@ -136,6 +137,22 @@ plot(bcT_grid, mm,
 lines(bcT_grid, mml,
      type = "l",col='red')
 
+plot_df <- data.frame(
+  bcT = bcT_grid,
+  fit = mm,
+  fit_alt = mml
+)
+
+ggplot(plot_df, aes(x = bcT)) +
+  geom_line(aes(y = fit), linewidth = 1) +
+  geom_line(aes(y = fit_alt), colour = "red", linewidth = 1) +
+  labs(
+    x = "Bottom temperature",
+    y = "Marginal predicted CPUE"
+  ) +
+  theme_test(base_size = 14)
+ggsave(file.path(figdir,'MarginalTempLFA33.png'))
+
 
 #################trip weighted marginal means
 aT=ca
@@ -206,7 +223,7 @@ ind$fYear=as.factor(ind$SYEAR)
         wts5$wt <- wts5$SD_LOG_ID / sum(wts5$SD_LOG_ID)
         
  	tdg = aggregate(bcT~DOS+GRID_NUM,data=ca,FUN=mean)       
-	wt3 = merge(tdg,wts3)
+	wts3 = merge(tdg,wts3)
 	wts4 = merge(tdg,wts4)
 	wts5 = merge(tdg,wts5)
 	
@@ -263,13 +280,12 @@ l33p = get_index_effort(l33,name='Base',ind = wts3)
 l33bp = get_index_effort(l33b,name='BSD',ind = wts3)
 l33cp = get_index_effort(l33c,name='BSDxY',ind = wts3)
 l33dp = get_index_effort(l33d,name='BSDxYrG',ind = wts3)
-l33dpl = get_index_effort(l33dlt,name='BSDxYrGt',ind = wt3)
-
+l33dpl = get_index_effort(l33dlt,name='BSDxYrGLt',ind = wts3)
+l33dt = get_index_effort(l33dt,name='BSDxYrGt',ind = wts3)
 l33dp_core_grids = get_index_effort(l33dlt,name='BSDxYrG_co',ind = wts4)
-
 l33dp_non_core_grids = get_index_effort(l33dlt,name='BSDxYrG_nc',ind = wts5)
 
-com = bind_rows(list(l33p,l33bp,l33cp,l33dp,l33dpl,l33dp_core_grids,l33dp_non_core_grids))
+com = bind_rows(list(l33p,l33bp,l33cp,l33dp,l33dt,l33dpl,l33dp_core_grids,l33dp_non_core_grids))
 ####CPUE 
 
 aa = split(ca,f=list(ca$LFA,ca$SYEAR))
@@ -434,6 +450,7 @@ ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrG','BSDxYrGt')),
   xlab('Fishing Season')+
   ylab('Weighted Marginal Mean CPUE')+
   theme_test(base_size = 14)
+ggsave(file.path(figdir, 'LFA33_sameModels_linearTemp.png'))
 
 
 
@@ -444,9 +461,10 @@ ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %ni% c('BS','BSDxYrG_co','BSDx
   xlab('Fishing Season')+
   ylab('Weighted Marginal Mean CPUE')+
   theme_test(base_size = 14)
+ggsave(file.path(figdir, 'LFA33_marginalCPUECommonSeasonWtsMain.png'))
 
 
-ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BS','BSDxYrG_co','BSDxYrG_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
+ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrG','BSDxYrG_co','BSDxYrG_nc')), aes(x = SYEAR, y = mean ,colour=model,fill=model)) +
   geom_line(linewidth=0.8) +
   geom_errorbar(aes(ymin = lwr, ymax = upr), width=0.2)+
   #scale_color_discrete(begin = 0, end = 1, option = 'viridis')+
@@ -463,4 +481,9 @@ ggplot(subset(com,SYEAR<2026 & SYEAR>1994 & model %in% c('BSDxYrG','BSDxYrG_co',
   xlab('Fishing Season')+
   ylab('Weighted Marginal Mean CPUE')+
   theme_test(base_size = 14)
-ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/LFA33_marginalCPUE_commonseasonwts_regrid.png')
+ggsave(file.path(figdir, 'LFA33_marginalCPUE_commonseasonwts_regrid.png'))
+
+
+
+ggLobsterMap('33',addGrids = T,colourGrid = list(c(c(301,305,306,309,314))),return.object = T,addLFALabels = T,LFA_label_size = 6)
+ggsave('C:/Users/cooka/OneDrive - DFO-MPO/LFA33_34_41_Framework/Documents/Figures/CPUE/LFA33_core_grids.png')

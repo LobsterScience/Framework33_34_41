@@ -66,6 +66,29 @@ v+geom_sf(data=subset(bb,SYEAR %in% 1999:2025),aes(fill=WEIGHT_KG/1000))+    sca
   )
 ggsave(file.path(figpath,'LFA41Footprints.png'))
 
+bb5 <- bb |>
+  filter(SYEAR %in% 1999:2025) |>
+  mutate(
+    YearBlock = cut(
+      SYEAR,
+      breaks = c(1999, 2005, 2011, 2016, 2021, 2025),
+      labels = c(
+        "1999-2005",
+        "2006-2011",
+        "2012-2016",
+        "2017-2021",
+        "2022-2025"
+      ),
+      include.lowest = TRUE
+    )
+  )
+ggplot(bb5) +
+  geom_sf(aes(fill = WEIGHT_KG / 1000)) +
+  scale_fill_distiller(trans = "sqrt", palette = "Spectral") +
+  facet_wrap(~YearBlock)
+ggsave(file.path(figpath,'FootPrints41Grouped.png'))
+
+
 
 core <- bb %>%
   group_by(SYEAR, ID) %>%

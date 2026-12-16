@@ -69,7 +69,7 @@ pou = st_transform(po,crs=32620)
 cou = st_transform(co,crs=32620)
 usu = st_transform(us,crs=32620)
 
-v = readRDS('C:\\Users\\Cooka\\Documents\\bio_data\\bio.lobster\\data\\OFI_lobster_covariates/ofi_pointData500m.rds')
+v = readRDS('D:\\bio_data\\bio.lobster\\data\\OFI_lobster_covariates/ofi_pointData500m.rds')
 vs = st_as_sf(v,crs=32620)
 vs$z = vs$depth *-1
 vs = subset(vs,z< 500)
@@ -136,10 +136,13 @@ ggplot()+geom_sf(data=main_shore)+geom_sf(data=c55_sf,colour='red')
 
 #area between  55m for LFA 34
 shallow_34 <- rz34 <= 55 
-sh34 <- st_as_sf(shallow_34,crs=32620)
-sh34 <- as.polygons(shallow_34, dissolve = TRUE)
-sh34 <- st_as_sf(sh34,crs=32620)
-sh34 = subset(sh34,last==1)
+
+sh34 <- as.polygons(shallow_34, dissolve = TRUE) |>
+  st_as_sf() |>
+  st_make_valid()|> 
+  filter(last==1) 
+
+st_crs(sh34) <- 32620
 
 # area (m2)
 cell_area_34 <- cellSize(shallow_34, unit = "m")
