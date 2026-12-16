@@ -35,7 +35,7 @@ aT$X1000 <- st_coordinates(aT)[,1]
 aT$Y1000 <- st_coordinates(aT)[,2]
 aT <- st_crop( aT, xmin = 124, xmax = 665, ymin = 4540, ymax = 5094)
 aT$LYEAR = aT$LYEAR+1 #to match syear	
-survey = as_tibble(subset(aT,z>5 & !is.na(Legal_wt) & z<500 & LYEAR %in% 1999:2025))
+survey = as_tibble(subset(aT,z>3 & !is.na(Legal_wt) & z<500 & LYEAR %in% 1999:2025))
 survey$of = log(as.numeric(survey$OFFSET))
 
 spde <- make_mesh(survey, xy_cols = c("X1000", "Y1000"),
@@ -150,7 +150,7 @@ if('m2d' %in% models){
     offset = or1$of,
     mesh = bspde,
     spatial = "on",
-    family =  delta_gamma(),
+    family =  tweedie(),
     time = "LYEAR",
     spatiotemporal = "ar1"
   )
@@ -169,7 +169,7 @@ if('m2d' %in% models){
   )
   m2d = m
   ca <-sdmTMB_cv_stats(response_var = 'Legal_wt',offset_var = 'of')
-  mod.select <- bind_rows(mod.select,ca)
+  mod.select <- ca
   saveRDS(m,file=file.path(path,paste0('totLegal_wt_',mod.label,'.rds')))
   saveRDS(mod.select,file=file.path(path,'totLegal_wt_model_selection.rds'))
 }
@@ -181,7 +181,7 @@ if('m3d' %in% models){
     offset = or1$of,
     mesh = bspde,
     spatial = "on",
-    family =  delta_gamma(),
+    family =  delta_lognormal(),
     time = "LYEAR",
     spatiotemporal = "ar1"
   )

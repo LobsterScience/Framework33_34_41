@@ -1,7 +1,7 @@
 
-# source('/home/cooka@ENT/git/Framework33_34_41/3.STModel/CommercialB/multimodelCommercialB_coreArea.r')
+# source('/home/cooka@ENT/git/Framework33_34_41/3.STModel/RecruitN/multimodelRecruitN_coreArea.r')
 
-source('C:/Users/cooka/Documents/RProf.R')
+#source('C:/Users/cooka/Documents/RProf.R')
 require(tidyr)
 require(sdmTMB)
 require(sdmTMBextra)
@@ -35,7 +35,7 @@ aT$X1000 <- st_coordinates(aT)[,1]
 aT$Y1000 <- st_coordinates(aT)[,2]
 aT <- st_crop( aT, xmin = 124, xmax = 665, ymin = 4540, ymax = 5094)
 	
-survey = as_tibble(subset(aT,z>5 & !is.na(Recruit) & z<500 & LYEAR>1998))
+survey = as_tibble(subset(aT,z>5 & !is.na(Recruit) & z<500&LYEAR>1998))
 survey$of = log(as.numeric(survey$OFFSET))
 
 spde <- make_mesh(survey, xy_cols = c("X1000", "Y1000"),
@@ -60,21 +60,21 @@ or1 = as_tibble(survey)
 #moving to blockCV for folds
 surv_sf <- st_as_sf(survey, coords = c("X1000", "Y1000"), crs = 32620)
 set.seed(3)
-blo <- cv_spatial(surv_sf, k = 5, size = 50)
+blo <- cv_spatial(surv_sf, k = 5, size = 50,plot=F)
 #cv_plot(blo, surv_sf)
 
 or1$fold_id = blo$folds_ids
-path=file.path('Model_outputs/models_Nov27')
+path=file.path('Model_outputs/models_dec11_final')
 dir.create(path,recursive = T)
 # source('/home/cooka@ENT/git/Framework33_34_41/3.STModel/setupMultimodelTable.r')
 models = c('m1','m3','m5','m7')
 notes <- c(
   "no mnr",
-  "all tweedie outputs",
-  "run using block cv"
+  "all nb2 outputs",
+  'space or no space'
 )
 
-writeLines(notes, "notes.txt")
+writeLines(notes, file.path(path,"notes.txt"))
 ################################################################################################################################
 if('m1' %in% models){
   mod.label <- "m1" 
@@ -83,7 +83,7 @@ if('m1' %in% models){
     formula = Recruit ~ 0+SOURCE, 
     offset = survey$of,
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1"
@@ -94,7 +94,7 @@ if('m1' %in% models){
     formula = Recruit ~ 0+SOURCE, 
     offset = 'of',
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1",
@@ -107,48 +107,16 @@ if('m1' %in% models){
   saveRDS(m,file=file.path(path,paste0('totRecruit_',mod.label,'.rds')))
   saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
 }
-if('m1d' %in% models){
-  mod.label <- "m1d" 
-  m <- sdmTMB(
-    data = or1,
-    formula = Recruit ~ 0+SOURCE, 
-    offset = or1$of,
-    mesh = bspde,
-    spatial = "on",
-    family =  delta_truncated_nbinom2(),
-    time = "LYEAR",
-    spatiotemporal = "ar1"
-  )
-  
-  m_cv <- sdmTMB_cv(
-    data = or1,
-    formula = Recruit ~ 0+SOURCE, 
-    offset = 'of',
-    mesh = bspde,
-    spatial = "on",
-    family =  delta_truncated_nbinom2(),
-    time = "LYEAR",
-    spatiotemporal = "ar1",
-    fold_ids='fold_id',
-    k_folds = 5
-  )
-  m1 = m
-  ca <-sdmTMB_cv_stats(response_var = 'Recruit',offset_var = 'of')
-  mod.select <- bind_rows(mod.select,ca)
-  saveRDS(m,file=file.path(path,paste0('totRecruit_',mod.label,'.rds')))
-  saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
-}
-
 
 
 if('m2' %in% models){
   mod.label <- "m2" 
-  m <- sdmTMB(
+  m3 <- sdmTMB(
     data = or1,
     formula = Recruit ~ 0+SOURCE, 
     offset = or1$of,
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  tweedie(),
     time = "LYEAR",
     spatiotemporal = "ar1"
@@ -159,7 +127,7 @@ if('m2' %in% models){
     formula = Recruit ~ 0+SOURCE, 
     offset = 'of',
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  tweedie(),
     time = "LYEAR",
     spatiotemporal = "ar1",
@@ -168,7 +136,7 @@ if('m2' %in% models){
   )
   m2 = m
   ca <-sdmTMB_cv_stats(response_var = 'Recruit',offset_var = 'of')
-  mod.select <- ca
+  mod.select <- bind_rows(mod.select,ca)
   
   saveRDS(m,file=file.path(path,paste0('totRecruit_',mod.label,'.rds')))
   saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
@@ -181,7 +149,7 @@ if('m3' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor), 
     offset = or1$of,
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1"
@@ -192,7 +160,7 @@ if('m3' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor), 
     offset = 'of',
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1",
@@ -213,7 +181,7 @@ if('m4' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor), 
     offset = or1$of,
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  tweedie(),
     time = "LYEAR",
     spatiotemporal = "ar1"
@@ -224,7 +192,7 @@ if('m4' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor), 
     offset = 'of',
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  tweedie(),
     time = "LYEAR",
     spatiotemporal = "ar1",
@@ -238,6 +206,42 @@ if('m4' %in% models){
   saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
 }
 
+
+if('m4s' %in% models){
+  mod.label <- "m4s"
+  m <- sdmTMB(
+    data = or1,
+    formula = Recruit ~ 0+SOURCE+s(Glor),
+    offset = or1$of,
+    mesh = bspde,
+    spatial = "on",
+    family =  tweedie(),
+    time = "LYEAR",
+    spatiotemporal = "ar1"
+  )
+
+  m_cv <- sdmTMB_cv(
+    data = or1,
+    formula = Recruit ~ 0+SOURCE+s(Glor),
+    offset = 'of',
+    mesh = bspde,
+    spatial = "on",
+    family =  tweedie(),
+    time = "LYEAR",
+    spatiotemporal = "ar1",
+    fold_ids='fold_id',
+    k_folds = 5
+  )
+  m4s = m
+  ca <-sdmTMB_cv_stats(response_var = 'Recruit',offset_var = 'of')
+  mod.select <- bind_rows(mod.select,ca)
+  saveRDS(m,file=file.path(path,paste0('totRecruit_',mod.label,'.rds')))
+  saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
+}
+
+
+
+
 if('m5' %in% models){
   mod.label <- "m5" 
   m <- sdmTMB(
@@ -245,7 +249,7 @@ if('m5' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz), 
     offset = or1$of,
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1"
@@ -256,7 +260,7 @@ if('m5' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz), 
     offset = 'of',
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1",
@@ -277,7 +281,7 @@ if('m6' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz), 
     offset = or1$of,
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  tweedie(),
     time = "LYEAR",
     spatiotemporal = "ar1"
@@ -288,7 +292,7 @@ if('m6' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz), 
     offset = 'of',
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  tweedie(),
     time = "LYEAR",
     spatiotemporal = "ar1",
@@ -303,6 +307,43 @@ if('m6' %in% models){
   saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
 }
 
+if('m6s' %in% models){
+  mod.label <- "m6s"
+  m <- sdmTMB(
+    data = or1,
+    formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz),
+    offset = or1$of,
+    mesh = bspde,
+    spatial = "on",
+    family =  tweedie(),
+    time = "LYEAR",
+    spatiotemporal = "ar1"
+  )
+
+  m_cv <- sdmTMB_cv(
+    data = or1,
+    formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz),
+    offset = 'of',
+    mesh = bspde,
+    spatial = "on",
+    family =  tweedie(),
+    time = "LYEAR",
+    spatiotemporal = "ar1",
+    fold_ids='fold_id',
+    k_folds = 5
+  )
+  m6s = m
+  ca <-sdmTMB_cv_stats(response_var = 'Recruit',offset_var = 'of')
+  mod.select <- bind_rows(mod.select,ca)
+
+  saveRDS(m,file=file.path(path,paste0('totRecruit_',mod.label,'.rds')))
+  saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
+}
+
+
+
+
+
 if('m7' %in% models){
   mod.label <- "m7" 
   m <- sdmTMB(
@@ -310,7 +351,7 @@ if('m7' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz)+s(DYEAR,bs='cc'), 
     offset = or1$of,
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1"
@@ -320,7 +361,7 @@ if('m7' %in% models){
     formula = Recruit ~ 0+SOURCE+s(Glor)+s(lz)+s(DYEAR,bs='cc'), 
     offset = 'of',
     mesh = bspde,
-    spatial = "on",
+    spatial = "off",
     family =  nbinom2(),
     time = "LYEAR",
     spatiotemporal = "ar1",
@@ -367,4 +408,34 @@ if('m8' %in% models){
   saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
 }
 
+if('m9' %in% models){
+  mod.label <- "m9"
+  m <- sdmTMB(
+    data = or1,
+    formula = Recruit ~ 0+SOURCE+s(lz)+s(DYEAR,bs='cc'),
+    offset = or1$of,
+    mesh = bspde,
+    spatial = "on",
+    family =  nbinom2(),
+    time = "LYEAR",
+    spatiotemporal = "ar1"
+  )
+    m_cv <- sdmTMB_cv(
+    data = or1,
+    formula = Recruit ~ 0+SOURCE+s(lz)+s(DYEAR,bs='cc'),
+    offset = 'of',
+    mesh = bspde,
+    spatial = "on",
+    family =  nbinom2(),
+    time = "LYEAR",
+    spatiotemporal = "ar1",
+    fold_ids='fold_id',
+    k_folds = 5
+  )
+  m9 = m
+  ca <-sdmTMB_cv_stats(response_var = 'Recruit',offset_var = 'of')
+  mod.select <- bind_rows(mod.select,ca)
+  saveRDS(m,file=file.path(path,paste0('totRecruit_',mod.label,'.rds')))
+  saveRDS(mod.select,file=file.path(path,'totRecruit_model_selection.rds'))
+}
 
